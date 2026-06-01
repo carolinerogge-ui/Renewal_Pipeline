@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contract Renewal Pipeline</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:#0d1117; --s1:#161b22; --s2:#21262d; --s3:#30363d;
+  --text:#e6edf3; --muted:#7d8590; --dim:#484f58;
+  --green:#3fb950; --green-bg:rgba(63,185,80,0.1); --green-border:rgba(63,185,80,0.3);
+  --amber:#d29922; --amber-bg:rgba(210,153,34,0.1); --amber-border:rgba(210,153,34,0.3);
+  --red:#f85149; --red-bg:rgba(248,81,73,0.1); --red-border:rgba(248,81,73,0.3);
+  --blue:#58a6ff; --blue-bg:rgba(88,166,255,0.1); --blue-border:rgba(88,166,255,0.3);
+  --purple:#bc8cff; --purple-bg:rgba(188,140,255,0.1); --purple-border:rgba(188,140,255,0.3);
+  --r:8px; --r-sm:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+.header{background:var(--s1);border-bottom:1px solid var(--s3);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.header-left{display:flex;align-items:center;gap:12px}
+.header-logo{width:28px;height:28px;background:linear-gradient(135deg,#1f6feb,#388bfd);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.header-title{font-weight:600;font-size:15px;letter-spacing:-.3px}
+.header-sub{font-size:12px;color:var(--muted);margin-top:1px}
+.header-right{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 2s ease-in-out infinite;flex-shrink:0}
+.live-dot.error{background:var(--red);animation:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.refresh-btn{background:var(--s2);border:1px solid var(--s3);color:var(--muted);padding:5px 12px;border-radius:var(--r-sm);font-size:12px;cursor:pointer;transition:all .15s}
+.refresh-btn:hover{border-color:var(--blue);color:var(--blue)}
+
+.page{max-width:1200px;margin:0 auto;padding:24px 20px}
+
+/* LOADING */
+.loading-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px}
+.spinner{width:36px;height:36px;border:3px solid var(--s3);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:14px;color:var(--muted)}
+
+/* ERROR */
+.error-screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:12px;text-align:center}
+.error-icon{font-size:36px}
+.error-title{font-size:16px;font-weight:600;color:var(--red)}
+.error-msg{font-size:13px;color:var(--muted);max-width:420px;line-height:1.6}
+.retry-btn{background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);padding:8px 20px;border-radius:var(--r-sm);font-size:13px;cursor:pointer;margin-top:4px}
+
+/* STATS */
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat{background:var(--s1);border:1px solid var(--s3);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.stat-accent{position:absolute;top:0;left:0;right:0;height:2px}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;font-weight:500}
+.stat-value{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1}
+.stat-sub{font-size:12px;color:var(--muted);margin-top:5px}
+
+/* CHARTS */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.panel{background:var(--s1);border:1px solid var(--s3);border-radius:var(--r);overflow:hidden}
+.panel-header{padding:13px 18px;border-bottom:1px solid var(--s3);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.panel-title{font-size:13px;font-weight:600}
+.panel-body{padding:18px}
+.chart-wrap{position:relative;width:100%;height:220px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.legend-item{display:flex;align-items:center;gap:5px}
+.ldot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* TABLE */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.search{background:var(--s2);border:1px solid var(--s3);color:var(--text);border-radius:var(--r-sm);padding:6px 10px;font-size:12px;width:190px;outline:none;transition:border .15s}
+.search:focus{border-color:var(--blue)}
+.search::placeholder{color:var(--dim)}
+select{background:var(--s2);border:1px solid var(--s3);color:var(--text);border-radius:var(--r-sm);padding:5px 8px;font-size:12px;outline:none;cursor:pointer}
+select:focus{border-color:var(--blue)}
+.pill{font-size:11px;color:var(--muted);padding:3px 8px;background:var(--s2);border-radius:999px;border:1px solid var(--s3);white-space:nowrap}
+
+.tbl-wrap{overflow-x:auto;max-height:520px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead th{background:var(--s2);color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:9px 12px;text-align:left;border-bottom:1px solid var(--s3);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;z-index:2}
+thead th:hover{color:var(--text)}
+tbody td{padding:9px 12px;border-bottom:1px solid var(--s2);color:var(--text);white-space:nowrap;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace;font-size:12px}
+tr.row-csm td:first-child{border-left:2px solid var(--amber)}
+tr.row-fin td:first-child{border-left:2px solid var(--purple)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.b-green{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.b-amber{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.b-red{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.b-gray{background:var(--s2);color:var(--muted);border:1px solid var(--s3)}
+.b-purple{background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-border)}
+.days-ok{color:var(--muted);font-size:12px}
+.days-warn{color:var(--amber);font-weight:600;font-size:12px}
+.days-urgent{color:var(--red);font-weight:600;font-size:12px}
+.days-past{color:var(--dim);font-size:12px;text-decoration:line-through}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--s3);border-radius:3px}
+
+@media(max-width:700px){
+  .grid-4{grid-template-columns:1fr 1fr}
+  .grid-2{grid-template-columns:1fr}
+  .search{width:140px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">📋</div>
+    <div>
+      <div class="header-title">Contract Renewal Pipeline</div>
+      <div class="header-sub" id="hdr-sub">Loading data…</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-dot" id="live-dot"></div>
+    <span id="hdr-time"></span>
+    <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- LOADING -->
+  <div class="loading-screen" id="loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Fetching live data from Google Sheets…</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-screen" id="error-screen">
+    <div class="error-icon">⚠️</div>
+    <div class="error-title">Could not load data</div>
+    <div class="error-msg" id="error-msg">Unable to fetch the Google Sheet. Make sure it is published to the web as CSV.</div>
+    <button class="retry-btn" onclick="loadData()">Try again</button>
+  </div>
+
+  <!-- DASHBOARD (hidden until loaded) -->
+  <div id="dashboard" style="display:none">
+    <div class="grid-4" id="stat-grid"></div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Renewals due by month</span>
+          <div class="legend">
+            <span class="legend-item"><span class="ldot" style="background:#3fb950"></span>On track</span>
+            <span class="legend-item"><span class="ldot" style="background:#f85149"></span>At risk</span>
+          </div>
+        </div>
+        <div class="panel-body"><div class="chart-wrap"><canvas id="chartBar" role="img" aria-label="Renewals by month bar chart">Monthly renewal counts.</canvas></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Value by priority</span></div>
+        <div class="panel-body"><div class="chart-wrap"><canvas id="chartDoughnut" role="img" aria-label="Value by priority doughnut chart">Value breakdown by priority.</canvas></div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">All accounts</span>
+        <div class="toolbar">
+          <input class="search" type="text" id="search" placeholder="Search account…">
+          <select id="fPriority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+          <select id="fCurrency"><option value="">All currencies</option><option>USD</option><option>GBP</option><option>EUR</option></select>
+          <select id="fDays">
+            <option value="">Any timeframe</option>
+            <option value="30">Next 30 days</option>
+            <option value="60">Next 60 days</option>
+            <option value="90">Next 90 days</option>
+          </select>
+          <span class="pill" id="row-count">—</span>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th data-col="account">Account</th>
+            <th data-col="orderNum">Order #</th>
+            <th data-col="currency">Currency</th>
+            <th data-col="priority">Priority</th>
+            <th data-col="startDate">Start date</th>
+            <th data-col="endDate">End date</th>
+            <th data-col="renewalDate">Next renewal</th>
+            <th data-col="daysLeft">Days left</th>
+            <th data-col="totalPrice" class="num">Value</th>
+            <th data-col="orderType">Type</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQuX9kAb12qQ1n7pPFJQjvHZKggE-KNwwOPdqIFv_ddIOTBuMTsy49k2TykWWrKKBiRB2OmALs27j40/pub?gid=1215248192&single=true&output=csv';
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+let allRows = [], filteredRows = [], sortCol = 'daysLeft', sortAsc = true;
+let chartBar, chartDoughnut;
+
+// ── CSV PARSER ───────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const headers = splitLine(lines[0]);
+  return lines.slice(1).filter(l => l.trim()).map(line => {
+    const vals = splitLine(line);
+    const obj = {};
+    headers.forEach((h, i) => obj[h.trim()] = (vals[i] || '').trim());
+    return obj;
+  });
+}
+
+function splitLine(line) {
+  const cells = []; let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; }
+    else if (c === ',' && !inQ) { cells.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cells.push(cur);
+  return cells;
+}
+
+// ── DATE / NUMBER HELPERS ────────────────────────────────────────────
+function parseDate(s) {
+  if (!s) return null;
+  // DD/MM/YYYY
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  // YYYY-MM-DD
+  const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m2) return new Date(+m2[1], +m2[2]-1, +m2[3]);
+  return null;
+}
+function fmtDate(d) { return d ? d.toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'2-digit'}) : '—'; }
+function daysLeft(d) { return d ? Math.round((d - TODAY) / 864e5) : null; }
+function fmtVal(n, cur) {
+  if (n == null || isNaN(n)) return '—';
+  const sym = cur === 'GBP' ? '£' : cur === 'EUR' ? '€' : '$';
+  const v = Math.round(n);
+  return sym + (v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(1)+'K' : v.toLocaleString());
+}
+
+function priorityFromDays(d) {
+  if (d == null) return 'Low';
+  if (d <= 30) return 'Critical';
+  if (d <= 60) return 'High';
+  if (d <= 90) return 'Medium';
+  return 'Low';
+}
+
+// ── LOAD DATA ────────────────────────────────────────────────────────
+async function loadData() {
+  show('loading'); hide('dashboard'); hide('error-screen');
+  try {
+    const PROXY = "https://corsproxy.io/?" + encodeURIComponent(CSV_URL);
+    const res = await fetch(PROXY);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (text.includes('DOCTYPE') || text.includes('<html')) throw new Error('Got HTML instead of CSV — check the sheet is published.');
+    const raw = parseCSV(text);
+    if (!raw.length) throw new Error('CSV appears empty.');
+
+    // Build rows — group by account+renewal date, sum prices
+    const grouped = {};
+    raw.forEach(r => {
+      const key = (r['Account Name']||'') + '|' + (r['Next Renewal Date']||r['End Date']||'');
+      if (!grouped[key]) {
+        const end = parseDate(r['End Date']);
+        const renewal = parseDate(r['Next Renewal Date']) || end;
+        const dl = daysLeft(renewal);
+        grouped[key] = {
+          account: r['Account Name'] || '—',
+          orderNum: r['Order Number'] || '—',
+          currency: r['Currency'] || 'USD',
+          startDate: parseDate(r['Order Start Date']),
+          endDate: end,
+          renewalDate: renewal,
+          daysLeft: dl,
+          priority: priorityFromDays(dl),
+          orderType: r['Order Type'] || '—',
+          totalPrice: 0,
+          lines: 0,
+        };
+      }
+      grouped[key].totalPrice += parseFloat((r['Total Price']||'0').replace(/,/g,'')) || 0;
+      grouped[key].lines++;
+    });
+
+    allRows = Object.values(grouped);
+    filteredRows = [...allRows];
+
+    document.getElementById('live-dot').classList.remove('error');
+    const now = new Date();
+    document.getElementById('hdr-time').textContent = 'Updated ' + now.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
+    document.getElementById('hdr-sub').textContent = `${allRows.length} accounts · Live from Google Sheets`;
+
+    hide('loading'); hide('error-screen'); show('dashboard');
+    renderAll();
+
+  } catch(e) {
+    hide('loading'); show('error-screen');
+    document.getElementById('error-msg').textContent = e.message;
+    document.getElementById('live-dot').classList.add('error');
+    document.getElementById('hdr-sub').textContent = 'Failed to load data';
+  }
+}
+
+function show(id){ document.getElementById(id).style.display=''; }
+function hide(id){ document.getElementById(id).style.display='none'; }
+
+// ── RENDER ALL ───────────────────────────────────────────────────────
+function renderAll() {
+  renderStats();
+  renderCharts();
+  renderTable();
+}
+
+// ── STATS ────────────────────────────────────────────────────────────
+function renderStats() {
+  const data = filteredRows;
+  const total = data.reduce((a,r) => a + r.totalPrice, 0);
+  const critical = data.filter(r => r.priority === 'Critical');
+  const critVal = critical.reduce((a,r) => a + r.totalPrice, 0);
+  const due90 = data.filter(r => r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 90).length;
+  const overdue = data.filter(r => r.daysLeft != null && r.daysLeft < 0).length;
+
+  document.getElementById('stat-grid').innerHTML = [
+    {label:'Total pipeline', value: fmtVal(total,'USD'), sub:`${data.length} accounts`, color:'#388bfd'},
+    {label:'Critical (≤30 days)', value: critical.length, sub: fmtVal(critVal,'USD')+' at stake', color:'#f85149'},
+    {label:'Due within 90 days', value: due90, sub:'upcoming renewals', color:'#d29922'},
+    {label:'Overdue renewals', value: overdue, sub:'past renewal date', color:'#bc8cff'},
+  ].map(s => `
+    <div class="stat">
+      <div class="stat-accent" style="background:${s.color}"></div>
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value" style="color:${s.color}">${s.value}</div>
+      <div class="stat-sub">${s.sub}</div>
+    </div>`).join('');
+}
+
+// ── CHARTS ───────────────────────────────────────────────────────────
+function renderCharts() {
+  const data = filteredRows;
+
+  // Bar — upcoming renewals by month
+  const monthMap = {};
+  data.filter(r => r.renewalDate && r.daysLeft != null && r.daysLeft >= 0).forEach(r => {
+    const k = r.renewalDate.toLocaleDateString('en-GB',{month:'short',year:'2-digit'});
+    if (!monthMap[k]) monthMap[k] = {ok:0,risk:0};
+    if (r.priority === 'Critical') monthMap[k].risk++;
+    else monthMap[k].ok++;
+  });
+  const mLabels = Object.keys(monthMap);
+  const mOk = mLabels.map(k => monthMap[k].ok);
+  const mRisk = mLabels.map(k => monthMap[k].risk);
+
+  if (chartBar) chartBar.destroy();
+  chartBar = new Chart(document.getElementById('chartBar'), {
+    type: 'bar',
+    data: { labels: mLabels, datasets: [
+      {label:'On track', data:mOk, backgroundColor:'#2ea043', borderRadius:3, stack:'s'},
+      {label:'Critical', data:mRisk, backgroundColor:'#f85149', borderRadius:3, stack:'s'},
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
+      scales:{
+        x:{stacked:true,grid:{display:false},ticks:{color:'#7d8590',font:{size:11},maxRotation:45,autoSkip:false}},
+        y:{stacked:true,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#7d8590',font:{size:11}},beginAtZero:true}
+      }
+    }
+  });
+
+  // Doughnut — value by priority
+  const pMap = {Critical:0,High:0,Medium:0,Low:0};
+  data.forEach(r => { if(pMap[r.priority]!=null) pMap[r.priority]+=r.totalPrice; });
+  if (chartDoughnut) chartDoughnut.destroy();
+  chartDoughnut = new Chart(document.getElementById('chartDoughnut'), {
+    type:'doughnut',
+    data:{ labels:Object.keys(pMap), datasets:[{
+      data:Object.values(pMap),
+      backgroundColor:['#f85149','#d29922','#58a6ff','#484f58'],
+      borderWidth:0, hoverOffset:4
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'65%',
+      plugins:{
+        legend:{position:'right',labels:{color:'#7d8590',font:{size:12},boxWidth:12,padding:12}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmtVal(ctx.raw,'USD')}`}}
+      }
+    }
+  });
+}
+
+// ── TABLE ────────────────────────────────────────────────────────────
+function priorityBadge(p) {
+  if (p==='Critical') return '<span class="badge b-red">Critical</span>';
+  if (p==='High')     return '<span class="badge b-amber">High</span>';
+  if (p==='Medium')   return '<span class="badge b-blue" style="background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">Medium</span>';
+  return '<span class="badge b-gray">Low</span>';
+}
+function daysBadge(d) {
+  if (d==null) return '<span class="days-ok">—</span>';
+  if (d<0) return `<span class="days-past">${d}d</span>`;
+  if (d<=30) return `<span class="days-urgent">${d}d ⚠️</span>`;
+  if (d<=90) return `<span class="days-warn">${d}d</span>`;
+  return `<span class="days-ok">${d}d</span>`;
+}
+function rowClass(r) {
+  if (r.priority==='Critical') return 'row-csm';
+  return '';
+}
+
+function renderTable() {
+  const sorted = [...filteredRows].sort((a,b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (av==null) av = sortAsc ? Infinity : -Infinity;
+    if (bv==null) bv = sortAsc ? Infinity : -Infinity;
+    if (typeof av==='string') av=av.toLowerCase();
+    if (typeof bv==='string') bv=bv.toLowerCase();
+    return sortAsc ? (av>bv?1:av<bv?-1:0) : (av<bv?1:av>bv?-1:0);
+  });
+
+  document.getElementById('row-count').textContent = `${sorted.length} accounts`;
+  document.getElementById('tbody').innerHTML = sorted.map(r => `
+    <tr class="${rowClass(r)}">
+      <td style="font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${r.account}">${r.account}</td>
+      <td style="color:var(--muted);font-size:11px;font-family:ui-monospace,monospace">${r.orderNum}</td>
+      <td><span class="badge b-gray">${r.currency}</span></td>
+      <td>${priorityBadge(r.priority)}</td>
+      <td style="color:var(--muted);font-size:12px">${fmtDate(r.startDate)}</td>
+      <td style="font-size:12px">${fmtDate(r.endDate)}</td>
+      <td style="font-size:12px;font-weight:500">${fmtDate(r.renewalDate)}</td>
+      <td>${daysBadge(r.daysLeft)}</td>
+      <td class="num">${fmtVal(r.totalPrice, r.currency)}</td>
+      <td style="color:var(--muted);font-size:12px">${r.orderType}</td>
+    </tr>`).join('');
+}
+
+// ── FILTERS ──────────────────────────────────────────────────────────
+function applyFilters() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const fp = document.getElementById('fPriority').value;
+  const fc = document.getElementById('fCurrency').value;
+  const fd = parseInt(document.getElementById('fDays').value) || null;
+
+  filteredRows = allRows.filter(r => {
+    if (q && !r.account.toLowerCase().includes(q)) return false;
+    if (fp && r.priority !== fp) return false;
+    if (fc && r.currency !== fc) return false;
+    if (fd && (r.daysLeft==null || r.daysLeft<0 || r.daysLeft>fd)) return false;
+    return true;
+  });
+  renderAll();
+}
+
+['search','fPriority','fCurrency','fDays'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('change', applyFilters);
+  if (id==='search') el.addEventListener('input', applyFilters);
+});
+
+document.querySelectorAll('thead th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    sortAsc = sortCol===th.dataset.col ? !sortAsc : true;
+    sortCol = th.dataset.col;
+    renderTable();
+  });
+});
+
+// ── BOOT ────────────────────────────────────────────────────────────
+loadData();
+// Auto-refresh every 5 minutes
+setInterval(loadData, 5 * 60 * 1000);
+</script>
+</body>
+</html>
