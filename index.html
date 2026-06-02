@@ -202,23 +202,27 @@ function parseRows(arr) {
 }
 
 function loadData() {
-  // Try direct fetch first (works when hosted on a server)
-  const url = APPS_SCRIPT_URL + '?sheet=datasource&t=' + Date.now();
-  return fetch(url)
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(arr => parseRows(arr))
-    .catch(e1 => {
-      // Fall back to JSONP
-      return new Promise((resolve, reject) => {
-        const cb = '_rp_' + Date.now();
-        const timer = setTimeout(() => { delete window[cb]; reject(new Error('Timed out. JSONP error: ' + e1.message)); }, 12000);
-        window[cb] = (raw) => { clearTimeout(timer); delete window[cb]; resolve(parseRows(Array.isArray(raw)?raw:raw.data||[])); };
-        const s = document.createElement('script');
-        s.onerror = () => { clearTimeout(timer); delete window[cb]; reject(new Error('Both fetch methods failed: ' + e1.message + '. Ensure the Apps Script is deployed as Anyone.')); };
-        s.src = APPS_SCRIPT_URL + '?sheet=datasource&callback=' + cb + '&t=' + Date.now();
-        document.head.appendChild(s);
-      });
-    });
+  // JSONP only — Apps Script cannot set CORS headers so fetch() always fails cross-origin
+  return new Promise((resolve, reject) => {
+    const cb = '_rp_' + Date.now();
+    const timer = setTimeout(() => {
+      delete window[cb];
+      reject(new Error('Timed out after 15s. Check Apps Script is deployed as Anyone with access.'));
+    }, 15000);
+    window[cb] = (raw) => {
+      clearTimeout(timer);
+      delete window[cb];
+      resolve(parseRows(Array.isArray(raw) ? raw : raw.data || []));
+    };
+    const s = document.createElement('script');
+    s.onerror = () => {
+      clearTimeout(timer);
+      delete window[cb];
+      reject(new Error('Failed to load Apps Script. Check deployment URL and that access is set to Anyone.'));
+    };
+    s.src = APPS_SCRIPT_URL + '?sheet=datasource&callback=' + cb + '&t=' + Date.now();
+    document.head.appendChild(s);
+  });
 }
 
 // Helpers
