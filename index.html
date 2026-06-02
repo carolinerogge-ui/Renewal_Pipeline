@@ -5,483 +5,363 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Contract Renewal Pipeline</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root {
-  --bg:#0d1117; --s1:#161b22; --s2:#21262d; --s3:#30363d;
-  --text:#e6edf3; --muted:#7d8590; --dim:#484f58;
-  --green:#3fb950; --green-bg:rgba(63,185,80,0.1); --green-border:rgba(63,185,80,0.3);
-  --amber:#d29922; --amber-bg:rgba(210,153,34,0.1); --amber-border:rgba(210,153,34,0.3);
-  --red:#f85149; --red-bg:rgba(248,81,73,0.1); --red-border:rgba(248,81,73,0.3);
-  --blue:#58a6ff; --blue-bg:rgba(88,166,255,0.1); --blue-border:rgba(88,166,255,0.3);
-  --purple:#bc8cff; --purple-bg:rgba(188,140,255,0.1); --purple-border:rgba(188,140,255,0.3);
-  --r:8px; --r-sm:6px;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
-
-.header{background:var(--s1);border-bottom:1px solid var(--s3);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
-.header-left{display:flex;align-items:center;gap:12px}
-.header-logo{width:28px;height:28px;background:linear-gradient(135deg,#1f6feb,#388bfd);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px}
-.header-title{font-weight:600;font-size:15px;letter-spacing:-.3px}
-.header-sub{font-size:12px;color:var(--muted);margin-top:1px}
-.header-right{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 2s ease-in-out infinite;flex-shrink:0}
-.live-dot.error{background:var(--red);animation:none}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
-.refresh-btn{background:var(--s2);border:1px solid var(--s3);color:var(--muted);padding:5px 12px;border-radius:var(--r-sm);font-size:12px;cursor:pointer;transition:all .15s}
-.refresh-btn:hover{border-color:var(--blue);color:var(--blue)}
-
-.page{max-width:1200px;margin:0 auto;padding:24px 20px}
-
-/* LOADING */
-.loading-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px}
-.spinner{width:36px;height:36px;border:3px solid var(--s3);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.loading-text{font-size:14px;color:var(--muted)}
-
-/* ERROR */
-.error-screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:12px;text-align:center}
-.error-icon{font-size:36px}
-.error-title{font-size:16px;font-weight:600;color:var(--red)}
-.error-msg{font-size:13px;color:var(--muted);max-width:420px;line-height:1.6}
-.retry-btn{background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);padding:8px 20px;border-radius:var(--r-sm);font-size:13px;cursor:pointer;margin-top:4px}
-
-/* STATS */
-.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
-.stat{background:var(--s1);border:1px solid var(--s3);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
-.stat-accent{position:absolute;top:0;left:0;right:0;height:2px}
-.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;font-weight:500}
-.stat-value{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1}
-.stat-sub{font-size:12px;color:var(--muted);margin-top:5px}
-
-/* CHARTS */
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
-.panel{background:var(--s1);border:1px solid var(--s3);border-radius:var(--r);overflow:hidden}
-.panel-header{padding:13px 18px;border-bottom:1px solid var(--s3);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.panel-title{font-size:13px;font-weight:600}
-.panel-body{padding:18px}
-.chart-wrap{position:relative;width:100%;height:220px}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
-.legend-item{display:flex;align-items:center;gap:5px}
-.ldot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
-
-/* TABLE */
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.search{background:var(--s2);border:1px solid var(--s3);color:var(--text);border-radius:var(--r-sm);padding:6px 10px;font-size:12px;width:190px;outline:none;transition:border .15s}
-.search:focus{border-color:var(--blue)}
-.search::placeholder{color:var(--dim)}
-select{background:var(--s2);border:1px solid var(--s3);color:var(--text);border-radius:var(--r-sm);padding:5px 8px;font-size:12px;outline:none;cursor:pointer}
-select:focus{border-color:var(--blue)}
-.pill{font-size:11px;color:var(--muted);padding:3px 8px;background:var(--s2);border-radius:999px;border:1px solid var(--s3);white-space:nowrap}
-
-.tbl-wrap{overflow-x:auto;max-height:520px;overflow-y:auto}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-thead th{background:var(--s2);color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:9px 12px;text-align:left;border-bottom:1px solid var(--s3);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;z-index:2}
-thead th:hover{color:var(--text)}
-tbody td{padding:9px 12px;border-bottom:1px solid var(--s2);color:var(--text);white-space:nowrap;vertical-align:middle}
-tbody tr:last-child td{border-bottom:none}
-tbody tr:hover td{background:rgba(255,255,255,.025)}
-.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace;font-size:12px}
-tr.row-csm td:first-child{border-left:2px solid var(--amber)}
-tr.row-fin td:first-child{border-left:2px solid var(--purple)}
-
-/* BADGES */
-.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap}
-.b-green{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
-.b-amber{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
-.b-red{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
-.b-gray{background:var(--s2);color:var(--muted);border:1px solid var(--s3)}
-.b-purple{background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-border)}
-.days-ok{color:var(--muted);font-size:12px}
-.days-warn{color:var(--amber);font-weight:600;font-size:12px}
-.days-urgent{color:var(--red);font-weight:600;font-size:12px}
-.days-past{color:var(--dim);font-size:12px;text-decoration:line-through}
-
-::-webkit-scrollbar{width:6px;height:6px}
-::-webkit-scrollbar-track{background:var(--s1)}
-::-webkit-scrollbar-thumb{background:var(--s3);border-radius:3px}
-
-@media(max-width:700px){
-  .grid-4{grid-template-columns:1fr 1fr}
-  .grid-2{grid-template-columns:1fr}
-  .search{width:140px}
-}
+  :root {
+    --bg: #0f0f0f;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0ede8;
+    --text-muted: #6b6b6b;
+    --text-dim: #3d3d3d;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --accent: #c8f04a;
+    --radius: 6px;
+    --radius-lg: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  .page { max-width: 1200px; margin: 0 auto; padding: 40px 24px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
+  .top-left h1 { font-size: 22px; font-weight: 300; letter-spacing: -0.5px; }
+  .top-left h1 span { color: var(--accent); }
+  .top-left p { font-size: 12px; color: var(--text-muted); margin-top: 5px; font-family: 'DM Mono', monospace; }
+  .refresh-btn { display: flex; align-items: center; gap: 8px; font-family: 'DM Mono', monospace; font-size: 11px; padding: 9px 16px; border-radius: var(--radius); border: 1px solid var(--border2); background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em; text-transform: uppercase; }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .refresh-btn svg { width: 13px; height: 13px; }
+  .refresh-btn.spinning svg { animation: spin 0.8s linear infinite; }
+  .last-updated { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); margin-top: 6px; text-align: right; }
+  .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 28px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 16px; }
+  .metric .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 10px; }
+  .metric .val { font-size: 22px; font-weight: 300; font-family: 'DM Mono', monospace; letter-spacing: -1px; }
+  .metric .sub { font-size: 11px; color: var(--text-dim); margin-top: 5px; }
+  .metric.accent-green { border-color: rgba(74,222,128,0.2); }
+  .metric.accent-green .val { color: var(--green); }
+  .metric.accent-red { border-color: rgba(248,113,113,0.2); }
+  .metric.accent-red .val { color: var(--red); }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 28px; }
+  .chart-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .chart-box h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 16px; font-weight: 400; }
+  .legend { display: flex; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .legend span { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+  .leg-sq { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-lbl { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-muted); width: 54px; text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .bar-fill2 { height: 100%; border-radius: 3px; position: absolute; top: 0; left: 0; opacity: 0.5; }
+  .bar-val { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim); width: 70px; flex-shrink: 0; }
+  .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .table-header h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 400; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .controls input, .controls select { font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); outline: none; transition: border-color 0.2s; }
+  .controls input { min-width: 200px; }
+  .controls input::placeholder { color: var(--text-dim); }
+  .controls input:focus, .controls select:focus { border-color: var(--border2); }
+  .controls select option { background: #1e1e1e; }
+  .tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 10px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); background: var(--surface2); font-family: 'DM Mono', monospace; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td.mono { font-family: 'DM Mono', monospace; font-size: 11px; }
+  .days-crit { color: var(--red); font-weight: 500; }
+  .days-warn { color: var(--amber); font-weight: 500; }
+  .days-past { color: var(--text-dim); font-style: italic; }
+  .health-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .h-high { background: var(--green); }
+  .h-med  { background: var(--amber); }
+  .h-low  { background: var(--red); }
+  .h-pend { background: var(--text-dim); }
+  .health-cell { display: flex; align-items: center; }
+  .error-banner { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px; font-size: 12px; color: var(--red); font-family: 'DM Mono', monospace; display: none; }
+  .empty { text-align: center; color: var(--text-dim); padding: 32px; font-size: 12px; font-family: 'DM Mono', monospace; }
+  #loading { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: opacity 0.4s; }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .spin-ring { width: 28px; height: 28px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 14px; }
+  #loading p { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .fade-in { animation: fadeIn 0.4s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 900px) { .metrics { grid-template-columns: repeat(3,1fr); } .charts { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .metrics { grid-template-columns: 1fr 1fr; } .top { flex-direction: column; gap: 14px; } }
 </style>
 </head>
 <body>
 
-<div class="header">
-  <div class="header-left">
-    <div class="header-logo">📋</div>
-    <div>
-      <div class="header-title">Contract Renewal Pipeline</div>
-      <div class="header-sub" id="hdr-sub">Loading data…</div>
-    </div>
-  </div>
-  <div class="header-right">
-    <div class="live-dot" id="live-dot"></div>
-    <span id="hdr-time"></span>
-    <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
-  </div>
+<div id="loading">
+  <div class="spin-ring"></div>
+  <p>Loading pipeline data…</p>
 </div>
 
 <div class="page">
-
-  <!-- LOADING -->
-  <div class="loading-screen" id="loading">
-    <div class="spinner"></div>
-    <div class="loading-text">Fetching live data from Google Sheets…</div>
-  </div>
-
-  <!-- ERROR -->
-  <div class="error-screen" id="error-screen">
-    <div class="error-icon">⚠️</div>
-    <div class="error-title">Could not load data</div>
-    <div class="error-msg" id="error-msg">Unable to fetch the Google Sheet. Make sure it is published to the web as CSV.</div>
-    <button class="retry-btn" onclick="loadData()">Try again</button>
-  </div>
-
-  <!-- DASHBOARD (hidden until loaded) -->
-  <div id="dashboard" style="display:none">
-    <div class="grid-4" id="stat-grid"></div>
-    <div class="grid-2">
-      <div class="panel">
-        <div class="panel-header">
-          <span class="panel-title">Renewals due by month</span>
-          <div class="legend">
-            <span class="legend-item"><span class="ldot" style="background:#3fb950"></span>On track</span>
-            <span class="legend-item"><span class="ldot" style="background:#f85149"></span>At risk</span>
-          </div>
-        </div>
-        <div class="panel-body"><div class="chart-wrap"><canvas id="chartBar" role="img" aria-label="Renewals by month bar chart">Monthly renewal counts.</canvas></div></div>
-      </div>
-      <div class="panel">
-        <div class="panel-header"><span class="panel-title">Value by priority</span></div>
-        <div class="panel-body"><div class="chart-wrap"><canvas id="chartDoughnut" role="img" aria-label="Value by priority doughnut chart">Value breakdown by priority.</canvas></div></div>
-      </div>
+  <div class="top">
+    <div class="top-left">
+      <h1>Contract <span>renewal pipeline</span></h1>
+      <p id="subtitle">Loading…</p>
     </div>
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title">All accounts</span>
-        <div class="toolbar">
-          <input class="search" type="text" id="search" placeholder="Search account…">
-          <select id="fPriority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
-          <select id="fCurrency"><option value="">All currencies</option><option>USD</option><option>GBP</option><option>EUR</option></select>
-          <select id="fDays">
-            <option value="">Any timeframe</option>
-            <option value="30">Next 30 days</option>
-            <option value="60">Next 60 days</option>
-            <option value="90">Next 90 days</option>
-          </select>
-          <span class="pill" id="row-count">—</span>
-        </div>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr>
-            <th data-col="account">Account</th>
-            <th data-col="orderNum">Order #</th>
-            <th data-col="currency">Currency</th>
-            <th data-col="priority">Priority</th>
-            <th data-col="startDate">Start date</th>
-            <th data-col="endDate">End date</th>
-            <th data-col="renewalDate">Next renewal</th>
-            <th data-col="daysLeft">Days left</th>
-            <th data-col="totalPrice" class="num">Value</th>
-            <th data-col="orderType">Type</th>
-          </tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-      </div>
+    <div style="text-align:right">
+      <button class="refresh-btn" id="refreshBtn" onclick="doRefresh()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+          <path d="M21 3v5h-5"/>
+          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+          <path d="M8 16H3v5"/>
+        </svg>
+        Refresh
+      </button>
+      <div class="last-updated" id="lastUpdated"></div>
     </div>
   </div>
 
+  <div class="error-banner" id="errorBanner"></div>
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts">
+    <div class="chart-box">
+      <h3>Monthly pipeline vs weighted (£k)</h3>
+      <div class="legend">
+        <span><span class="leg-sq" style="background:#60a5fa"></span>Contract value</span>
+        <span><span class="leg-sq" style="background:#4ade80"></span>Weighted forecast</span>
+      </div>
+      <div id="monthly-bars"></div>
+    </div>
+    <div class="chart-box">
+      <h3>Pipeline by health score</h3>
+      <div class="legend">
+        <span><span class="leg-sq" style="background:#4ade80"></span>High</span>
+        <span><span class="leg-sq" style="background:#fbbf24"></span>Medium</span>
+        <span><span class="leg-sq" style="background:#f87171"></span>Low</span>
+        <span><span class="leg-sq" style="background:#3d3d3d"></span>Pending</span>
+      </div>
+      <div id="health-bars"></div>
+    </div>
+  </div>
+
+  <div class="table-header">
+    <h2 id="row-count">All contracts</h2>
+    <div class="controls">
+      <input type="text" id="search" placeholder="Search account…" oninput="renderTable()">
+      <select id="fh" onchange="renderTable()">
+        <option value="">All health</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+        <option value="Low">Low</option>
+        <option value="Pending">Pending</option>
+      </select>
+      <select id="so" onchange="renderTable()">
+        <option value="days">Sort: days left</option>
+        <option value="val">Sort: value ↓</option>
+        <option value="name">Sort: name A–Z</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th style="width:30%">Account</th>
+        <th style="width:12%">Contract end</th>
+        <th style="width:12%">Next renewal</th>
+        <th style="width:7%">Days</th>
+        <th style="width:14%">Contract value</th>
+        <th style="width:14%">Weighted</th>
+        <th style="width:11%">Health</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
 </div>
 
 <script>
-const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQuX9kAb12qQ1n7pPFJQjvHZKggE-KNwwOPdqIFv_ddIOTBuMTsy49k2TykWWrKKBiRB2OmALs27j40/pub?gid=1215248192&single=true&output=csv';
-const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbykqCyvPjt2EIislOezWXt21cBT8w_E8fKwyECAGq3R2knGFSXiSQ8vffMk2j-1A0UB/exec';
+const WEIGHT = { High: 0.9, Medium: 0.75, Low: 0.4, Pending: 0 };
+let DATA = [];
 
-let allRows = [], filteredRows = [], sortCol = 'daysLeft', sortAsc = true;
-let chartBar, chartDoughnut;
+// Apps Script supports JSONP — use that to avoid CORS
+function loadData() {
+  return new Promise((resolve, reject) => {
+    const cb = '_asCb_' + Date.now();
+    const url = APPS_SCRIPT_URL + '?callback=' + cb + '&t=' + Date.now();
 
-// ── CSV PARSER ───────────────────────────────────────────────────────
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
-  const headers = splitLine(lines[0]);
-  return lines.slice(1).filter(l => l.trim()).map(line => {
-    const vals = splitLine(line);
-    const obj = {};
-    headers.forEach((h, i) => obj[h.trim()] = (vals[i] || '').trim());
-    return obj;
+    const timer = setTimeout(() => {
+      delete window[cb];
+      script.remove();
+      reject(new Error('Request timed out. Make sure the Apps Script is deployed as "Anyone" access.'));
+    }, 15000);
+
+    window[cb] = (raw) => {
+      clearTimeout(timer);
+      delete window[cb];
+      script.remove();
+      try {
+        // raw may be array directly or wrapped
+        const arr = Array.isArray(raw) ? raw : raw.data || [];
+        const today = new Date(); today.setHours(0,0,0,0);
+        const result = arr
+          .filter(r => r.name && r.name !== 'Account Name')
+          .map(r => {
+            const healthRaw = String(r.health || '').trim();
+            const health = ['High','Medium','Low'].includes(healthRaw) ? healthRaw : 'Pending';
+            // Recalculate days from today using the renewal date string dd/MM/yyyy
+            let days = 0;
+            if (r.renewal) {
+              const p = r.renewal.split('/');
+              if (p.length === 3) {
+                const rDate = new Date(+p[2], +p[1]-1, +p[0]);
+                days = Math.round((rDate - today) / 86400000);
+              }
+            }
+            const val = parseFloat(String(r.val||0).replace(/[^0-9.-]/g,'')) || 0;
+            return { name: r.name, end: r.end||'', renewal: r.renewal||'', days, val, health };
+          })
+          .filter(d => d.name);
+        resolve(result);
+      } catch(e) { reject(e); }
+    };
+
+    const script = document.createElement('script');
+    script.src = url;
+    script.onerror = () => {
+      clearTimeout(timer);
+      delete window[cb];
+      reject(new Error('Failed to reach the Apps Script URL. Check it is deployed and access is set to "Anyone".'));
+    };
+    document.head.appendChild(script);
   });
 }
 
-function splitLine(line) {
-  const cells = []; let cur = '', inQ = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (c === '"') { inQ = !inQ; }
-    else if (c === ',' && !inQ) { cells.push(cur); cur = ''; }
-    else cur += c;
-  }
-  cells.push(cur);
-  return cells;
+// Helpers
+function fmt(n) { return '£' + Math.round(n).toLocaleString(); }
+function fmtDate(s) {
+  if (!s) return '—';
+  const p = s.split('/');
+  if (p.length !== 3) return s;
+  return p[0] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1] + ' ' + p[2].slice(-2);
+}
+function wt(d) { return Math.round(d.val * (WEIGHT[d.health] ?? 0)); }
+
+// Render
+function renderMetrics() {
+  const totalVal = DATA.reduce((a,d)=>a+d.val,0);
+  const totalWt  = DATA.reduce((a,d)=>a+wt(d),0);
+  const lowVal   = DATA.filter(d=>d.health==='Low').reduce((a,d)=>a+d.val,0);
+  const due90    = DATA.filter(d=>d.days>=0&&d.days<=90).reduce((a,d)=>a+d.val,0);
+  const highCt   = DATA.filter(d=>d.health==='High').length;
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric fade-in"><div class="lbl">Total pipeline</div><div class="val">${fmt(totalVal)}</div><div class="sub">${DATA.length} contracts</div></div>
+    <div class="metric fade-in" style="animation-delay:.05s"><div class="lbl">Weighted forecast</div><div class="val">${fmt(totalWt)}</div><div class="sub">Confidence-adjusted</div></div>
+    <div class="metric fade-in" style="animation-delay:.1s"><div class="lbl">Due ≤ 90 days</div><div class="val">${fmt(due90)}</div><div class="sub">${DATA.filter(d=>d.days>=0&&d.days<=90).length} contracts</div></div>
+    <div class="metric accent-red fade-in" style="animation-delay:.15s"><div class="lbl">Low health value</div><div class="val">${fmt(lowVal)}</div><div class="sub">${DATA.filter(d=>d.health==='Low').length} accounts</div></div>
+    <div class="metric accent-green fade-in" style="animation-delay:.2s"><div class="lbl">High health</div><div class="val">${highCt}</div><div class="sub">${DATA.length?Math.round(highCt/DATA.length*100):0}% of accounts</div></div>
+  `;
 }
 
-// ── DATE / NUMBER HELPERS ────────────────────────────────────────────
-function parseDate(s) {
-  if (!s) return null;
-  // DD/MM/YYYY
-  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
-  // YYYY-MM-DD
-  const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m2) return new Date(+m2[1], +m2[2]-1, +m2[3]);
-  return null;
-}
-function fmtDate(d) { return d ? d.toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'2-digit'}) : '—'; }
-function daysLeft(d) { return d ? Math.round((d - TODAY) / 864e5) : null; }
-function fmtVal(n, cur) {
-  if (n == null || isNaN(n)) return '—';
-  const sym = cur === 'GBP' ? '£' : cur === 'EUR' ? '€' : '$';
-  const v = Math.round(n);
-  return sym + (v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(1)+'K' : v.toLocaleString());
-}
-
-function priorityFromDays(d) {
-  if (d == null) return 'Low';
-  if (d <= 30) return 'Critical';
-  if (d <= 60) return 'High';
-  if (d <= 90) return 'Medium';
-  return 'Low';
-}
-
-// ── LOAD DATA ────────────────────────────────────────────────────────
-async function loadData() {
-  show('loading'); hide('dashboard'); hide('error-screen');
-  try {
-    const PROXY = "https://corsproxy.io/?" + encodeURIComponent(CSV_URL);
-    const res = await fetch(PROXY);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    if (text.includes('DOCTYPE') || text.includes('<html')) throw new Error('Got HTML instead of CSV — check the sheet is published.');
-    const raw = parseCSV(text);
-    if (!raw.length) throw new Error('CSV appears empty.');
-
-    // Build rows — group by account+renewal date, sum prices
-    const grouped = {};
-    raw.forEach(r => {
-      const key = (r['Account Name']||'') + '|' + (r['Next Renewal Date']||r['End Date']||'');
-      if (!grouped[key]) {
-        const end = parseDate(r['End Date']);
-        const renewal = parseDate(r['Next Renewal Date']) || end;
-        const dl = daysLeft(renewal);
-        grouped[key] = {
-          account: r['Account Name'] || '—',
-          orderNum: r['Order Number'] || '—',
-          currency: r['Currency'] || 'USD',
-          startDate: parseDate(r['Order Start Date']),
-          endDate: end,
-          renewalDate: renewal,
-          daysLeft: dl,
-          priority: priorityFromDays(dl),
-          orderType: r['Order Type'] || '—',
-          totalPrice: 0,
-          lines: 0,
-        };
-      }
-      grouped[key].totalPrice += parseFloat((r['Total Price']||'0').replace(/,/g,'')) || 0;
-      grouped[key].lines++;
-    });
-
-    allRows = Object.values(grouped);
-    filteredRows = [...allRows];
-
-    document.getElementById('live-dot').classList.remove('error');
-    const now = new Date();
-    document.getElementById('hdr-time').textContent = 'Updated ' + now.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
-    document.getElementById('hdr-sub').textContent = `${allRows.length} accounts · Live from Google Sheets`;
-
-    hide('loading'); hide('error-screen'); show('dashboard');
-    renderAll();
-
-  } catch(e) {
-    hide('loading'); show('error-screen');
-    document.getElementById('error-msg').textContent = e.message;
-    document.getElementById('live-dot').classList.add('error');
-    document.getElementById('hdr-sub').textContent = 'Failed to load data';
-  }
-}
-
-function show(id){ document.getElementById(id).style.display=''; }
-function hide(id){ document.getElementById(id).style.display='none'; }
-
-// ── RENDER ALL ───────────────────────────────────────────────────────
-function renderAll() {
-  renderStats();
-  renderCharts();
-  renderTable();
-}
-
-// ── STATS ────────────────────────────────────────────────────────────
-function renderStats() {
-  const data = filteredRows;
-  const total = data.reduce((a,r) => a + r.totalPrice, 0);
-  const critical = data.filter(r => r.priority === 'Critical');
-  const critVal = critical.reduce((a,r) => a + r.totalPrice, 0);
-  const due90 = data.filter(r => r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 90).length;
-  const overdue = data.filter(r => r.daysLeft != null && r.daysLeft < 0).length;
-
-  document.getElementById('stat-grid').innerHTML = [
-    {label:'Total pipeline', value: fmtVal(total,'USD'), sub:`${data.length} accounts`, color:'#388bfd'},
-    {label:'Critical (≤30 days)', value: critical.length, sub: fmtVal(critVal,'USD')+' at stake', color:'#f85149'},
-    {label:'Due within 90 days', value: due90, sub:'upcoming renewals', color:'#d29922'},
-    {label:'Overdue renewals', value: overdue, sub:'past renewal date', color:'#bc8cff'},
-  ].map(s => `
-    <div class="stat">
-      <div class="stat-accent" style="background:${s.color}"></div>
-      <div class="stat-label">${s.label}</div>
-      <div class="stat-value" style="color:${s.color}">${s.value}</div>
-      <div class="stat-sub">${s.sub}</div>
+function renderMonthly() {
+  const months = {};
+  DATA.forEach(d => {
+    if (d.days < 0 || !d.renewal) return;
+    const p = d.renewal.split('/');
+    if (p.length !== 3) return;
+    const key = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]-1] + ' ' + p[2].slice(-2);
+    if (!months[key]) months[key] = {val:0,wt:0};
+    months[key].val += d.val;
+    months[key].wt  += wt(d);
+  });
+  const order = ['Jan 26','Feb 26','Mar 26','Apr 26','May 26','Jun 26','Jul 26','Aug 26','Sep 26','Oct 26','Nov 26','Dec 26','Jan 27','Feb 27','Mar 27'];
+  const rows = order.filter(k=>months[k]).map(k=>({month:k,...months[k]}));
+  if (!rows.length) { document.getElementById('monthly-bars').innerHTML='<div class="empty">No data</div>'; return; }
+  const maxVal = Math.max(...rows.map(r=>r.val));
+  document.getElementById('monthly-bars').innerHTML = rows.map(r=>`
+    <div class="bar-row">
+      <div class="bar-lbl">${r.month}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${Math.round(r.val/maxVal*100)}%;background:#60a5fa"></div>
+        <div class="bar-fill2" style="width:${Math.round(r.wt/maxVal*100)}%;background:#4ade80"></div>
+      </div>
+      <div class="bar-val">${r.val>=1000?'£'+(r.val/1000).toFixed(0)+'k':fmt(r.val)}</div>
     </div>`).join('');
 }
 
-// ── CHARTS ───────────────────────────────────────────────────────────
-function renderCharts() {
-  const data = filteredRows;
-
-  // Bar — upcoming renewals by month
-  const monthMap = {};
-  data.filter(r => r.renewalDate && r.daysLeft != null && r.daysLeft >= 0).forEach(r => {
-    const k = r.renewalDate.toLocaleDateString('en-GB',{month:'short',year:'2-digit'});
-    if (!monthMap[k]) monthMap[k] = {ok:0,risk:0};
-    if (r.priority === 'Critical') monthMap[k].risk++;
-    else monthMap[k].ok++;
+function renderHealth() {
+  document.getElementById('health-bars').innerHTML = '';
+  const total = DATA.reduce((a,d)=>a+d.val,0)||1;
+  [{h:'High',color:'#4ade80'},{h:'Medium',color:'#fbbf24'},{h:'Low',color:'#f87171'},{h:'Pending',color:'#3d3d3d'}]
+  .forEach(g => {
+    const items = DATA.filter(d=>d.health===g.h);
+    const val   = items.reduce((a,d)=>a+d.val,0);
+    const wtVal = items.reduce((a,d)=>a+wt(d),0);
+    const pct   = Math.round(val/total*100);
+    document.getElementById('health-bars').innerHTML += `
+      <div class="bar-row">
+        <div class="bar-lbl">${g.h} (${items.length})</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${g.color}"></div></div>
+        <div class="bar-val">${pct}% · ${fmt(wtVal)}</div>
+      </div>`;
   });
-  const mLabels = Object.keys(monthMap);
-  const mOk = mLabels.map(k => monthMap[k].ok);
-  const mRisk = mLabels.map(k => monthMap[k].risk);
-
-  if (chartBar) chartBar.destroy();
-  chartBar = new Chart(document.getElementById('chartBar'), {
-    type: 'bar',
-    data: { labels: mLabels, datasets: [
-      {label:'On track', data:mOk, backgroundColor:'#2ea043', borderRadius:3, stack:'s'},
-      {label:'Critical', data:mRisk, backgroundColor:'#f85149', borderRadius:3, stack:'s'},
-    ]},
-    options: {
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
-      scales:{
-        x:{stacked:true,grid:{display:false},ticks:{color:'#7d8590',font:{size:11},maxRotation:45,autoSkip:false}},
-        y:{stacked:true,grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#7d8590',font:{size:11}},beginAtZero:true}
-      }
-    }
-  });
-
-  // Doughnut — value by priority
-  const pMap = {Critical:0,High:0,Medium:0,Low:0};
-  data.forEach(r => { if(pMap[r.priority]!=null) pMap[r.priority]+=r.totalPrice; });
-  if (chartDoughnut) chartDoughnut.destroy();
-  chartDoughnut = new Chart(document.getElementById('chartDoughnut'), {
-    type:'doughnut',
-    data:{ labels:Object.keys(pMap), datasets:[{
-      data:Object.values(pMap),
-      backgroundColor:['#f85149','#d29922','#58a6ff','#484f58'],
-      borderWidth:0, hoverOffset:4
-    }]},
-    options:{
-      responsive:true, maintainAspectRatio:false, cutout:'65%',
-      plugins:{
-        legend:{position:'right',labels:{color:'#7d8590',font:{size:12},boxWidth:12,padding:12}},
-        tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmtVal(ctx.raw,'USD')}`}}
-      }
-    }
-  });
-}
-
-// ── TABLE ────────────────────────────────────────────────────────────
-function priorityBadge(p) {
-  if (p==='Critical') return '<span class="badge b-red">Critical</span>';
-  if (p==='High')     return '<span class="badge b-amber">High</span>';
-  if (p==='Medium')   return '<span class="badge b-blue" style="background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">Medium</span>';
-  return '<span class="badge b-gray">Low</span>';
-}
-function daysBadge(d) {
-  if (d==null) return '<span class="days-ok">—</span>';
-  if (d<0) return `<span class="days-past">${d}d</span>`;
-  if (d<=30) return `<span class="days-urgent">${d}d ⚠️</span>`;
-  if (d<=90) return `<span class="days-warn">${d}d</span>`;
-  return `<span class="days-ok">${d}d</span>`;
-}
-function rowClass(r) {
-  if (r.priority==='Critical') return 'row-csm';
-  return '';
 }
 
 function renderTable() {
-  const sorted = [...filteredRows].sort((a,b) => {
-    let av = a[sortCol], bv = b[sortCol];
-    if (av==null) av = sortAsc ? Infinity : -Infinity;
-    if (bv==null) bv = sortAsc ? Infinity : -Infinity;
-    if (typeof av==='string') av=av.toLowerCase();
-    if (typeof bv==='string') bv=bv.toLowerCase();
-    return sortAsc ? (av>bv?1:av<bv?-1:0) : (av<bv?1:av>bv?-1:0);
-  });
-
-  document.getElementById('row-count').textContent = `${sorted.length} accounts`;
-  document.getElementById('tbody').innerHTML = sorted.map(r => `
-    <tr class="${rowClass(r)}">
-      <td style="font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${r.account}">${r.account}</td>
-      <td style="color:var(--muted);font-size:11px;font-family:ui-monospace,monospace">${r.orderNum}</td>
-      <td><span class="badge b-gray">${r.currency}</span></td>
-      <td>${priorityBadge(r.priority)}</td>
-      <td style="color:var(--muted);font-size:12px">${fmtDate(r.startDate)}</td>
-      <td style="font-size:12px">${fmtDate(r.endDate)}</td>
-      <td style="font-size:12px;font-weight:500">${fmtDate(r.renewalDate)}</td>
-      <td>${daysBadge(r.daysLeft)}</td>
-      <td class="num">${fmtVal(r.totalPrice, r.currency)}</td>
-      <td style="color:var(--muted);font-size:12px">${r.orderType}</td>
-    </tr>`).join('');
-}
-
-// ── FILTERS ──────────────────────────────────────────────────────────
-function applyFilters() {
-  const q = document.getElementById('search').value.toLowerCase();
-  const fp = document.getElementById('fPriority').value;
-  const fc = document.getElementById('fCurrency').value;
-  const fd = parseInt(document.getElementById('fDays').value) || null;
-
-  filteredRows = allRows.filter(r => {
-    if (q && !r.account.toLowerCase().includes(q)) return false;
-    if (fp && r.priority !== fp) return false;
-    if (fc && r.currency !== fc) return false;
-    if (fd && (r.daysLeft==null || r.daysLeft<0 || r.daysLeft>fd)) return false;
+  const q  = document.getElementById('search').value.toLowerCase();
+  const fh = document.getElementById('fh').value;
+  const so = document.getElementById('so').value;
+  let rows = DATA.filter(d => {
+    if (q && !d.name.toLowerCase().includes(q)) return false;
+    if (fh && d.health !== fh) return false;
     return true;
   });
-  renderAll();
+  if (so==='days') rows.sort((a,b)=>a.days-b.days);
+  else if (so==='val') rows.sort((a,b)=>b.val-a.val);
+  else rows.sort((a,b)=>a.name.localeCompare(b.name));
+  document.getElementById('row-count').textContent = `${rows.length} contract${rows.length!==1?'s':''}`;
+  const dot = {High:'h-high',Medium:'h-med',Low:'h-low',Pending:'h-pend'};
+  document.getElementById('tbody').innerHTML = rows.length ? rows.map(d => {
+    const dCls = d.days<0?'days-past':d.days<=30?'days-crit':d.days<=90?'days-warn':'';
+    const dTxt = d.days<0?'past':d.days;
+    const wtVal = wt(d);
+    return `<tr>
+      <td title="${d.name}" style="font-weight:500">${d.name}</td>
+      <td class="mono">${fmtDate(d.end)}</td>
+      <td class="mono">${fmtDate(d.renewal)}</td>
+      <td class="mono ${dCls}">${dTxt}</td>
+      <td class="mono">${fmt(d.val)}</td>
+      <td class="mono">${wtVal>0?fmt(wtVal):'—'}</td>
+      <td><div class="health-cell"><span class="health-dot ${dot[d.health]??'h-pend'}"></span>${d.health}</div></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty">No contracts match.</td></tr>`;
 }
 
-['search','fPriority','fCurrency','fDays'].forEach(id => {
-  const el = document.getElementById(id);
-  el.addEventListener('change', applyFilters);
-  if (id==='search') el.addEventListener('input', applyFilters);
-});
+async function doRefresh() {
+  const btn = document.getElementById('refreshBtn');
+  const err = document.getElementById('errorBanner');
+  btn.classList.add('spinning'); btn.disabled = true;
+  err.style.display = 'none';
+  try {
+    DATA = await loadData();
+    renderMetrics(); renderMonthly(); renderHealth(); renderTable();
+    const now = new Date();
+    document.getElementById('lastUpdated').textContent = 'Updated ' + now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('subtitle').textContent = `As of ${now.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · Weighted: High=90% · Medium=75% · Low=40%`;
+  } catch(e) {
+    err.style.display = 'block';
+    err.textContent = '⚠ ' + e.message;
+    console.error(e);
+  }
+  setTimeout(()=>{ btn.classList.remove('spinning'); btn.disabled=false; }, 600);
+}
 
-document.querySelectorAll('thead th[data-col]').forEach(th => {
-  th.addEventListener('click', () => {
-    sortAsc = sortCol===th.dataset.col ? !sortAsc : true;
-    sortCol = th.dataset.col;
-    renderTable();
-  });
+window.addEventListener('DOMContentLoaded', async () => {
+  await doRefresh();
+  document.getElementById('loading').classList.add('hidden');
 });
-
-// ── BOOT ────────────────────────────────────────────────────────────
-loadData();
-// Auto-refresh every 5 minutes
-setInterval(loadData, 5 * 60 * 1000);
 </script>
 </body>
 </html>
